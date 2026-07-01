@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PrediQ — Market Signal Feed</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+  :root{
+    --bg: #0A0C0F;
+    --panel: #12151A;
+    --panel-hi: #171B21;
+    --line: #22262E;
+    --text: #E7E9EC;
+    --muted: #7B838F;
+    --up: #35D08A;
+    --down: #FF6B57;
+    --amber: #F0B429;
+    --accent: #5B8CFF;
+    --poly: #A78BFA;
+    --kalshi: #4EC9F5;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  ::selection{background:var(--accent); color:#000;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+
+  header{
+    border-bottom:1px solid var(--line);
+    padding:18px 28px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    position:sticky;
+    top:0;
+    background:rgba(10,12,15,0.92);
+    backdrop-filter:blur(8px);
+    z-index:10;
+  }
+  .logo{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    font-size:16px;
+    letter-spacing:1px;
+  }
+  .logo .dot{
+    width:8px; height:8px; border-radius:50%;
+    background:var(--up);
+    box-shadow:0 0 8px var(--up);
+    animation:pulse 2s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:0.35;}}
+  .status{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--muted);
+    display:flex;
+    gap:18px;
+    align-items:center;
+  }
+  .status span.live{color:var(--up);}
+
+  main{max-width:1180px; margin:0 auto; padding:36px 28px 80px;}
+
+  .intro{margin-bottom:32px;}
+  .intro h1{font-size:28px; font-weight:700; letter-spacing:-0.02em; margin-bottom:8px;}
+  .intro p{color:var(--muted); font-size:14px; max-width:580px; line-height:1.5;}
+
+  .source-row{display:flex; gap:16px; margin-top:14px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted);}
+  .source-row .k{color:var(--kalshi);}
+  .source-row .p{color:var(--poly);}
+
+  .toolbar{display:flex; gap:8px; margin:24px 0 10px; flex-wrap:wrap; align-items:center;}
+  .toolbar-group{display:flex; gap:8px; flex-wrap:wrap;}
+  .toolbar-divider{width:1px; height:20px; background:var(--line); margin:0 4px;}
+  .chip{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    padding:7px 13px;
+    border:1px solid var(--line);
+    border-radius:20px;
+    color:var(--muted);
+    cursor:pointer;
+    background:var(--panel);
+    transition:all .15s;
+  }
+  .chip:hover{border-color:var(--accent); color:var(--text);}
+  .chip.active{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .chip.src-k.active{background:var(--kalshi); border-color:var(--kalshi);}
+  .chip.src-p.active{background:var(--poly); border-color:var(--poly);}
+  .refresh-btn{
+    margin-left:auto;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    padding:7px 13px;
+    border:1px solid var(--line);
+    border-radius:20px;
+    color:var(--text);
+    cursor:pointer;
+    background:var(--panel);
+  }
+  .refresh-btn:hover{border-color:var(--up);}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:14px; margin-top:14px;}
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:18px;
+    position:relative;
+    overflow:hidden;
+    transition:border-color .15s, transform .15s;
+  }
+  .card:hover{border-color:#333944; transform:translateY(-1px);}
+
+  .card-top{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; gap:10px;}
+  .ticker-row{display:flex; align-items:center; gap:6px;}
+  .platform-badge{
+    font-family:'JetBrains Mono',monospace;
+    font-size:8.5px;
+    font-weight:700;
+    padding:2px 6px;
+    border-radius:3px;
+    letter-spacing:0.03em;
+  }
+  .platform-badge.kalshi{background:rgba(78,201,245,0.15); color:var(--kalshi);}
+  .platform-badge.polymarket{background:rgba(167,139,250,0.15); color:var(--poly);}
+  .ticker{font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:0.05em; text-transform:uppercase;}
+  .title{font-size:14px; font-weight:600; line-height:1.35; margin-top:5px;}
+  .price-block{text-align:right; flex-shrink:0;}
+  .price{font-family:'JetBrains Mono',monospace; font-size:22px; font-weight:700;}
+  .price-label{font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em;}
+
+  .signal-row{
+    display:flex; align-items:center; gap:8px;
+    margin:14px 0 12px; padding:10px 12px;
+    background:var(--panel-hi); border-radius:7px; border:1px solid var(--line);
+  }
+  .signal-label{font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em;}
+  .signal-tag{margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700; padding:3px 8px; border-radius:4px;}
+  .signal-tag.strong-yes{background:rgba(53,208,138,0.15); color:var(--up);}
+  .signal-tag.lean-yes{background:rgba(53,208,138,0.08); color:var(--up);}
+  .signal-tag.neutral{background:rgba(123,131,143,0.12); color:var(--muted);}
+  .signal-tag.lean-no{background:rgba(255,107,87,0.08); color:var(--down);}
+  .signal-tag.strong-no{background:rgba(255,107,87,0.15); color:var(--down);}
+
+  .imbalance-bar{width:100%; height:6px; border-radius:3px; background:var(--down); overflow:hidden; margin-top:10px; display:flex;}
+  .imbalance-fill{height:100%; background:var(--up);}
+
+  .meta-row{display:flex; justify-content:space-between; font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--muted); margin-top:10px;}
+  .meta-row b{color:var(--text); font-weight:600;}
+
+  .locked-overlay{
+    position:absolute; inset:0;
+    background:rgba(10,12,15,0.88);
+    backdrop-filter:blur(3px);
+    display:flex; align-items:center; justify-content:center; flex-direction:column; gap:6px;
+    text-align:center; padding:20px;
+  }
+  .lock-icon{font-size:18px; margin-bottom:4px;}
+  .locked-overlay .lbl{font-size:12px; color:var(--muted); font-family:'JetBrains Mono',monospace;}
+
+  .state-box{
+    grid-column:1/-1; text-align:center; padding:60px 20px;
+    color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.7;
+  }
+  .spinner{
+    width:22px; height:22px; border:2px solid var(--line); border-top-color:var(--accent);
+    border-radius:50%; margin:0 auto 14px; animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .source-warn{
+    grid-column:1/-1;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--amber);
+    background:rgba(240,180,41,0.08);
+    border:1px solid rgba(240,180,41,0.25);
+    border-radius:8px;
+    padding:10px 14px;
+    margin-bottom:4px;
+  }
+
+  .unlock-panel{
+    margin-top:40px; border:1px solid var(--line); border-radius:12px; padding:24px 26px;
+    background:linear-gradient(180deg, var(--panel), var(--panel-hi));
+  }
+  .unlock-panel.is-unlocked{border-color:rgba(53,208,138,0.35);}
+  .unlock-head{display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;}
+  .unlock-head h3{font-size:15px; font-weight:700;}
+  .unlock-head p{font-size:12.5px; color:var(--muted); margin-top:4px; max-width:460px; line-height:1.5;}
+  .unlock-form{display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;}
+  .unlock-form input{
+    background:#0D1013; border:1px solid var(--line); border-radius:7px; padding:10px 12px;
+    color:var(--text); font-family:'JetBrains Mono',monospace; font-size:13px; flex:1; min-width:180px;
+  }
+  .unlock-form input:focus{outline:none; border-color:var(--accent);}
+  .unlock-form button{
+    background:var(--accent); border:none; color:#fff; font-weight:600; font-size:13px;
+    padding:10px 18px; border-radius:7px; cursor:pointer;
+  }
+  .unlock-form button:hover{opacity:0.9;}
+  .unlock-msg{font-size:11.5px; margin-top:10px; font-family:'JetBrains Mono',monospace;}
+  .unlock-msg.err{color:var(--down);}
+  .unlock-msg.ok{color:var(--up);}
+
+  footer{
+    text-align:center; padding:30px 20px 50px; color:var(--muted); font-size:11px;
+    font-family:'JetBrains Mono',monospace; max-width:640px; margin:0 auto; line-height:1.6;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="dot"></span>PREDIQ</div>
+  <div class="status">
+    <span id="marketCount">— markets</span>
+    <span class="live" id="liveDot">● LIVE</span>
+  </div>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>Market signal feed</h1>
+    <p>Live event contracts from Kalshi and Polymarket, ranked by momentum. No opinions — just price movement, volume, and order-book pressure, read the way a trading desk reads them.</p>
+    <div class="source-row"><span class="k">● Kalshi</span><span class="p">● Polymarket</span></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-group" id="categoryChips">
+      <div class="chip active" data-filter="all">All</div>
+      <div class="chip" data-filter="Politics">Politics</div>
+      <div class="chip" data-filter="Sports">Sports</div>
+      <div class="chip" data-filter="Economics">Economics</div>
+      <div class="chip" data-filter="Weather">Weather</div>
+      <div class="chip" data-filter="Culture">Culture</div>
+    </div>
+    <div class="toolbar-divider"></div>
+    <div class="toolbar-group" id="sourceChips">
+      <div class="chip active" data-source="all">All sources</div>
+      <div class="chip src-k" data-source="Kalshi">Kalshi</div>
+      <div class="chip src-p" data-source="Polymarket">Polymarket</div>
+    </div>
+    <button class="refresh-btn" id="refreshBtn">↻ Refresh</button>
+  </div>
+
+  <div class="grid" id="grid">
+    <div class="state-box"><div class="spinner"></div>Pulling live markets from Kalshi and Polymarket…</div>
+  </div>
+
+  <div class="unlock-panel" id="unlockPanel">
+    <div class="unlock-head">
+      <div>
+        <h3 id="unlockTitle">Unlock full signal feed</h3>
+        <p id="unlockDesc">Free view shows 4 markets. Enter your access code to unlock every market with a live signal score. Don't have a code yet? That's the point of v1 — this is where a Stripe payment link plugs in next.</p>
+      </div>
+    </div>
+    <div class="unlock-form">
+      <input type="text" id="codeInput" placeholder="Enter access code…" />
+      <button id="unlockBtn">Unlock</button>
+    </div>
+    <div class="unlock-msg" id="unlockMsg"></div>
+  </div>
+
+  <footer>
+    Signal scores are derived from public order-book and price data only — momentum, volume, and YES/NO order pressure. This is not financial advice and not a recommendation to trade. Data via Kalshi and Polymarket's public APIs.
+  </footer>
+</main>
+
+<script>
+const KALSHI_API = "https://external-api.kalshi.com/trade-api/v2";
+const POLY_API = "https://gamma-api.polymarket.com";
+const DEMO_CODE = "EDGE2026"; // v1 placeholder — swap for real Stripe-gated codes later
+const FREE_LIMIT = 4;
+
+let allMarkets = [];
+let unlocked = false;
+let activeCategory = "all";
+let activeSource = "all";
+let sourceErrors = [];
+
+const grid = document.getElementById('grid');
+const marketCount = document.getElementById('marketCount');
+const liveDot = document.getElementById('liveDot');
+
+function fmtVol(v){
+  if(v >= 1000000) return (v/1000000).toFixed(1)+'M';
+  if(v >= 1000) return (v/1000).toFixed(1)+'K';
+  return Math.round(v).toString();
+}
+
+function inferCategory(text){
+  const t = text.toUpperCase();
+  if(/HIGH|TEMP|WEATHER|RAIN|SNOW|CLIMATE|HURRICANE/.test(t)) return 'Weather';
+  if(/NFL|NBA|NHL|MLB|NCAA|GOLF|TENNIS|SOCCER|UFC|SUPER ?BOWL|WORLD ?CUP|GAME|MATCH|SCORE|CHAMPIONSHIP|PLAYOFF/.test(t)) return 'Sports';
+  if(/PRES|ELECT|SENATE|CONGRESS|GOV\b|POLIT|APPROVAL|VOTE|SPEAKER|CABINET|PRIME MINISTER|PARLIAMENT/.test(t)) return 'Politics';
+  if(/FED\b|GDP|CPI|JOBS|RATE\b|INFLAT|UNEMPLOY|ECON|STOCK|NASDAQ|S&P|RECESSION|CRYPTO|BITCOIN|IPO|FINANCE/.test(t)) return 'Economics';
+  return 'Culture';
+}
+
+function computeScore(imbalancePct, momentum, volume24h){
+  let score = 0;
+  score += (imbalancePct - 50) * 0.6;
+  score += momentum * 1.2;
+  score += Math.min(volume24h/500, 15);
+
+  let tag = 'neutral', tagText = 'NEUTRAL';
+  if(score > 18){tag='strong-yes'; tagText='STRONG YES PRESSURE';}
+  else if(score > 6){tag='lean-yes'; tagText='LEAN YES';}
+  else if(score < -18){tag='strong-no'; tagText='STRONG NO PRESSURE';}
+  else if(score < -6){tag='lean-no'; tagText='LEAN NO';}
+  return {score, tag, tagText};
+}
+
+// ---------- Kalshi ----------
+function toCents(dollarStr){
+  const v = parseFloat(dollarStr);
+  return isNaN(v) ? null : Math.round(v * 100);
+}
+
+function normalizeKalshi(m){
+  const last = toCents(m.last_price_dollars) ?? 50;
+  const prev = toCents(m.previous_price_dollars);
+  const momentum = (prev && prev > 0) ? (last - prev) : 0;
+  const yesBid = toCents(m.yes_bid_dollars) ?? last;
+  const noBid = toCents(m.no_bid_dollars) ?? (100 - last);
+  const total = (yesBid + noBid) || 1;
+  const imbalancePct = Math.max(0, Math.min(100, Math.round((yesBid/total)*100)));
+  const volume24h = parseFloat(m.volume_24h_fp) || 0;
+  const title = (m.title || m.ticker || '').replace(/\*\*/g, '');
+  const category = inferCategory(m.ticker + ' ' + title + ' ' + m.event_ticker);
+  const sig = computeScore(imbalancePct, momentum, volume24h);
+  return {
+    platform: 'Kalshi', ticker: m.event_ticker || m.ticker, title,
+    category, last, momentum, imbalancePct, volume24h, ...sig
+  };
+}
+
+// ---------- Polymarket ----------
+function normalizePolymarket(market, event){
+  let outcomePrices;
+  try{ outcomePrices = JSON.parse(market.outcomePrices || '[]'); }catch(e){ return null; }
+  if(!outcomePrices || outcomePrices.length < 1) return null;
+
+  const last = Math.round(parseFloat(outcomePrices[0]) * 100);
+  if(isNaN(last)) return null;
+  const dayChange = parseFloat(market.oneDayPriceChange) || 0;
+  const momentum = Math.round(dayChange * 100);
+  const imbalancePct = Math.max(0, Math.min(100, last));
+  const volume24h = parseFloat(market.volume24hr) || parseFloat(event.volume24hr) || 0;
+  const title = market.question || event.title || market.slug;
+
+  const tagLabels = (event.tags || []).map(t => (t.label||'').toUpperCase()).join(' ');
+  const category = inferCategory(tagLabels + ' ' + title);
+
+  const sig = computeScore(imbalancePct, momentum, volume24h);
+  return {
+    platform: 'Polymarket', ticker: market.slug || event.slug, title,
+    category, last, momentum, imbalancePct, volume24h, ...sig
+  };
+}
+
+function cardHTML(m, locked){
+  const priceColor = m.momentum >= 0 ? 'var(--up)' : 'var(--down)';
+  const arrow = m.momentum > 0 ? '▲' : m.momentum < 0 ? '▼' : '—';
+  const badgeClass = m.platform === 'Kalshi' ? 'kalshi' : 'polymarket';
+
+  return `
+  <div class="card">
+    ${locked ? `<div class="locked-overlay"><div class="lock-icon">🔒</div><div class="lbl">Unlock to view signal</div></div>` : ''}
+    <div class="card-top">
+      <div>
+        <div class="ticker-row">
+          <span class="platform-badge ${badgeClass}">${m.platform.toUpperCase()}</span>
+          <span class="ticker">${m.ticker}</span>
+        </div>
+        <div class="title">${m.title}</div>
+      </div>
+      <div class="price-block">
+        <div class="price" style="color:${priceColor}">${m.last}¢</div>
+        <div class="price-label">${arrow} ${Math.abs(m.momentum)}¢ momentum</div>
+      </div>
+    </div>
+
+    <div class="signal-row">
+      <span class="signal-label">Signal</span>
+      <span class="signal-tag ${m.tag}">${m.tagText}</span>
+    </div>
+
+    <div class="imbalance-bar">
+      <div class="imbalance-fill" style="width:${m.imbalancePct}%"></div>
+    </div>
+    <div class="meta-row">
+      <span>YES pressure <b>${m.imbalancePct}%</b></span>
+      <span>Vol <b>${fmtVol(m.volume24h)}</b></span>
+    </div>
+  </div>`;
+}
+
+function render(){
+  let list = allMarkets;
+  if(activeCategory !== 'all') list = list.filter(m => m.category === activeCategory);
+  if(activeSource !== 'all') list = list.filter(m => m.platform === activeSource);
+  list = [...list].sort((a,b) => Math.abs(b.score) - Math.abs(a.score));
+
+  const warnHTML = sourceErrors.length
+    ? `<div class="source-warn">⚠ ${sourceErrors.join(' · ')} — showing data from the source(s) that responded.</div>`
+    : '';
+
+  if(list.length === 0){
+    grid.innerHTML = warnHTML + `<div class="state-box">No open markets match this filter right now.</div>`;
+    marketCount.textContent = "0 markets";
+    return;
+  }
+
+  marketCount.textContent = `${list.length} markets tracked`;
+
+  grid.innerHTML = warnHTML + list.map((m, i) => {
+    const locked = !unlocked && i >= FREE_LIMIT;
+    return cardHTML(m, locked);
+  }).join('');
+
+  updateUnlockPanel(list.length);
+}
+
+function updateUnlockPanel(total){
+  const panel = document.getElementById('unlockPanel');
+  const title = document.getElementById('unlockTitle');
+  const desc = document.getElementById('unlockDesc');
+  if(unlocked){
+    panel.classList.add('is-unlocked');
+    title.textContent = "✓ Full feed unlocked";
+    desc.textContent = `You have access to all ${total} tracked markets with live signal scores.`;
+    document.querySelector('.unlock-form').style.display = 'none';
+  }
+}
+
+async function fetchKalshi(){
+  const res = await fetch(`${KALSHI_API}/markets?status=open&limit=100`);
+  if(!res.ok) throw new Error('Kalshi ' + res.status);
+  const data = await res.json();
+  return (data.markets || [])
+    .filter(m => m.last_price_dollars != null)
+    .map(normalizeKalshi);
+}
+
+async function fetchPolymarket(){
+  const res = await fetch(`${POLY_API}/events?active=true&closed=false&limit=100&offset=0`);
+  if(!res.ok) throw new Error('Polymarket ' + res.status);
+  const events = await res.json();
+  const out = [];
+  for(const ev of events){
+    if(!ev.markets || !ev.markets.length) continue;
+    const m = ev.markets[0]; // primary Yes/No market for this event
+    if(m.closed || m.acceptingOrders === false) continue;
+    const norm = normalizePolymarket(m, ev);
+    if(norm) out.push(norm);
+  }
+  return out;
+}
+
+async function loadMarkets(){
+  grid.innerHTML = `<div class="state-box"><div class="spinner"></div>Pulling live markets from Kalshi and Polymarket…</div>`;
+  liveDot.textContent = "● SYNCING";
+  liveDot.style.color = "var(--amber)";
+  sourceErrors = [];
+
+  const [kalshiRes, polyRes] = await Promise.allSettled([fetchKalshi(), fetchPolymarket()]);
+
+  let combined = [];
+  if(kalshiRes.status === 'fulfilled') combined = combined.concat(kalshiRes.value);
+  else sourceErrors.push('Kalshi feed unavailable');
+
+  if(polyRes.status === 'fulfilled') combined = combined.concat(polyRes.value);
+  else sourceErrors.push('Polymarket feed unavailable');
+
+  allMarkets = combined;
+
+  if(combined.length === 0){
+    liveDot.textContent = "● OFFLINE";
+    liveDot.style.color = "var(--down)";
+    grid.innerHTML = `<div class="state-box">
+      Couldn't reach either live feed from this browser.<br><br>
+      This usually means a CORS or network restriction in this preview environment — the same code should work once hosted on a real domain (Vercel/Netlify), which we'll set up next.
+    </div>`;
+    return;
+  }
+
+  liveDot.textContent = sourceErrors.length ? "● PARTIAL" : "● LIVE";
+  liveDot.style.color = sourceErrors.length ? "var(--amber)" : "var(--up)";
+  render();
+}
+
+document.getElementById('categoryChips').addEventListener('click', (e) => {
+  if(!e.target.classList.contains('chip')) return;
+  document.querySelectorAll('#categoryChips .chip').forEach(c => c.classList.remove('active'));
+  e.target.classList.add('active');
+  activeCategory = e.target.dataset.filter;
+  render();
+});
+
+document.getElementById('sourceChips').addEventListener('click', (e) => {
+  if(!e.target.classList.contains('chip')) return;
+  document.querySelectorAll('#sourceChips .chip').forEach(c => c.classList.remove('active'));
+  e.target.classList.add('active');
+  activeSource = e.target.dataset.source;
+  render();
+});
+
+document.getElementById('refreshBtn').addEventListener('click', loadMarkets);
+
+document.getElementById('unlockBtn').addEventListener('click', () => {
+  const val = document.getElementById('codeInput').value.trim();
+  const msg = document.getElementById('unlockMsg');
+  if(val.toUpperCase() === DEMO_CODE){
+    unlocked = true;
+    msg.textContent = "";
+    render();
+  }else{
+    msg.textContent = "Invalid code. (Demo code for testing: EDGE2026)";
+    msg.className = "unlock-msg err";
+  }
+});
+
+loadMarkets();
+</script>
+
+</body>
+</html>
